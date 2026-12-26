@@ -1,0 +1,70 @@
+# Glossaire
+
+Vocabulaire du domaine de Super-Smash-Calorie. Les termes viennent de la spec #13 et de l'[ADR-0001](docs/adr/0001-architecture-hexagonale-legere.md). Ils s'utilisent tels quels dans le code, les issues et les specs.
+
+## Aliment
+
+Un aliment ou un produit de la base locale. Chaque aliment a :
+
+- un identifiant stable ;
+- une **source** : Ciqual ou Open Food Facts ;
+- un nom ;
+- une marque et un code-barres pour les produits emballés ;
+- une catégorie ;
+- des valeurs pour 100 g : kcal, protéines, glucides, lipides.
+
+Une valeur nutritionnelle peut être **inconnue** (nulle). Elle s'affiche « ? » et n'est jamais remplacée par 0. Les valeurs sont celles des sources, sans recalcul.
+
+## Créneau
+
+L'un des quatre moments de la journée : petit-déjeuner, déjeuner, dîner, collation. Chaque entrée appartient à un seul créneau. L'écran du jour montre le total et les entrées de chaque créneau.
+
+## Journée
+
+Une date locale du téléphone, de minuit à minuit. Elle regroupe les entrées d'un jour. La version 1 affiche seulement la journée en cours.
+
+## Entrée
+
+Un aliment ou une portion de recette, avec une quantité, enregistré dans un créneau d'une journée. Une entrée fige les valeurs nutritionnelles au moment de l'ajout (instantané) : une mise à jour de la base d'aliments ne change pas les jours passés. Une entrée se modifie et se supprime.
+
+Calcul : kcal et macros = valeur pour 100 g x grammes / 100. Une valeur inconnue n'est pas additionnée.
+
+## Portion
+
+Une quantité d'aliment ou de recette proposée à la saisie :
+
+- **portion par défaut** : proposée selon la catégorie d'aliment (ex. 1 bol de pâtes = 250 g), modifiable avant validation ;
+- **portion personnelle** : nom et grammes enregistrés par l'utilisateur pour un aliment. Elle remplace la portion par défaut pour cet aliment ;
+- pour une **recette**, une portion s'exprime en grammes ou en parts. Une part vaut poids cuit / nombre de parts.
+
+La table des portions par défaut vit dans le module `:domain`.
+
+## Combinaison
+
+Un repas sauvegardé composé d'un nom et de lignes (aliment, grammes). Exemple : petit-déjeuner habituel avec pain, beurre et café. L'ajout rapide crée une entrée par ligne dans le créneau choisi. Supprimer une combinaison ne change pas les entrées déjà saisies.
+
+## Recette
+
+Un plat maison : un nom, des ingrédients (aliments avec une quantité en grammes), le poids total du plat cuit et un nombre de parts.
+
+- Valeurs pour 100 g du plat cuit = somme des apports des ingrédients / poids cuit x 100.
+- 1 part = poids cuit / nombre de parts.
+- Une portion de recette s'ajoute à un créneau en grammes ou en parts.
+- Une recette se modifie et se supprime. Supprimer une recette ne change pas les entrées déjà saisies.
+
+## Écart
+
+Le nombre de kcal retiré chaque jour à la dépense pour obtenir l'objectif calorique. Il est stocké dans le profil.
+
+- Écart initial : 250 kcal par jour, soit environ 0,25 kg par semaine.
+- Quand une proposition d'ajustement est acceptée, l'écart change de 100 kcal.
+- L'écart ne change jamais sans l'accord de l'utilisateur.
+
+## Plancher
+
+La limite basse de l'objectif calorique, pour éviter un objectif trop bas :
+
+- 1 200 kcal par jour pour une femme ;
+- 1 500 kcal par jour pour un homme.
+
+Objectif calorique = maximum entre (dépense - écart) et le plancher. Le plancher s'applique aussi aux propositions d'ajustement. C'est une valeur courante de prudence, pas une valeur ANSES.
