@@ -1,5 +1,12 @@
 {
   "skills": {
+    "adaptive": {
+      "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+      "computedHash": "790cc05f952bccb739679b81ed6107c4f479b5ca51715b291f73be126c71ca1d",
+      "skillPath": "jetpack-compose/adaptive/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
     "compose-ui-testing-patterns": {
       "commit": "1936f736b8c5c544e1bc1e6aaf18b8f6f8435dd2",
       "computedHash": "f7841e1c98e3499ed6a33ef99dbc416c9b5a7f71222ecfd800a0cae9b9a494bf",
@@ -35,11 +42,25 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "mobile-app-ui-design": {
+      "commit": "0ad61f025fc647417d4b8fb0ca786cb493c5156a",
+      "computedHash": "a7f5257845f24d24195d41dd2be378dc30843e5a50536ad0e96ebd2c65021341",
+      "skillPath": "SKILL.md",
+      "source": "ceorkm/mobile-app-ui-design",
+      "sourceType": "github"
+    },
     "testing-setup": {
       "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
       "computedHash": "9d3264a9eceb12ff730f2a70948f05224de7b831c13eebff8f17452d69ab9311",
       "skillPath": "testing/testing-setup/SKILL.md",
       "source": "android/skills",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "commit": "6232af2d96dd32274d7fbbac67c3ae3f3fffc71d",
+      "computedHash": "a9c6dc802575b1c8e4e270b26a9fa4f73e4040736210bb171c38c764e86278ef",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
       "sourceType": "github"
     },
     "wayfinder": {
