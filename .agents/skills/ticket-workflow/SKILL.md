@@ -48,6 +48,7 @@ Appliquer les étapes dans l'ordre. Ne pas passer à l'étape suivante tant que 
   - corriger les vrais problèmes dans le périmètre du ticket et relancer la vérification ciblée ;
   - pour un constat hors périmètre, expliquer pourquoi dans la PR.
 - Si la revue ne peut pas être lancée (pas de sous-agent disponible), le dire au lieu de la simuler.
+- Remonter tous les points bloquants et suggestion de la revue à l'agent principal pour qu'il applique les corrections et modifie le code.
 
 ## 4. Commit et pull request
 
