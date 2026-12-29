@@ -1,6 +1,7 @@
 package fr.rjayez.supersmashcalorie.app.data.journal
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,6 +9,7 @@ import fr.rjayez.supersmashcalorie.domain.Combinaison
 import fr.rjayez.supersmashcalorie.domain.Creneau
 import fr.rjayez.supersmashcalorie.domain.Entree
 import fr.rjayez.supersmashcalorie.domain.LigneCombinaison
+import fr.rjayez.supersmashcalorie.domain.Unite
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,6 +92,52 @@ class RoomJournalRepositoryInstrumentedTest {
     }
 
     @Test
+    fun une_entrée_de_la_base_version_1_reste_en_grammes_après_migration_vers_la_version_3() {
+        val fichier = context.getDatabasePath(databaseName)
+        fichier.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(fichier, null).use { base ->
+            base.execSQL(
+                "CREATE TABLE IF NOT EXISTS `entree` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`jour` TEXT NOT NULL, `creneau` TEXT NOT NULL, " +
+                    "`alimentId` TEXT NOT NULL, `alimentNom` TEXT NOT NULL, " +
+                    "`quantiteG` REAL NOT NULL, `kcalPour100g` REAL, " +
+                    "`proteinesPour100g` REAL, `glucidesPour100g` REAL, " +
+                    "`lipidesPour100g` REAL)",
+            )
+            base.execSQL(
+                "INSERT INTO `entree` (`jour`, `creneau`, `alimentId`, `alimentNom`, `quantiteG`, " +
+                    "`kcalPour100g`, `proteinesPour100g`, `glucidesPour100g`, `lipidesPour100g`) " +
+                    "VALUES ('2026-12-27', 'PETIT_DEJEUNER', 'ciqual:13005', 'Banane', 150.0, " +
+                    "89.0, 1.1, 19.7, NULL)",
+            )
+            base.version = 1
+        }
+
+        val repository = openRepository()
+
+        val entree = repository.entreesDuJour(jour).single()
+        assertEquals(Unite.G, entree.unite)
+        assertEquals(150.0, entree.quantiteG, 0.0)
+        assertEquals(banane.copy(id = 1), entree)
+        assertEquals(3, database!!.openHelper.readableDatabase.version)
+        assertTrue(repository.combinaisons().isEmpty())
+    }
+
+    @Test
+    fun l_unité_est_conservée_après_réouverture_de_la_base() {
+        val premier = openRepository()
+        premier.enregistrerEntree(banane.copy(id = 0, quantiteG = 330.0, unite = Unite.CL))
+        closeDatabase()
+
+        val second = openRepository()
+
+        val entree = second.entreesDuJour(jour).single()
+        assertEquals(Unite.CL, entree.unite)
+        assertEquals(330.0, entree.quantiteG, 0.0)
+    }
+
+    @Test
     fun les_combinaisons_sont_conservées_après_réouverture_de_la_base() {
         val premier = openRepository()
         premier.enregistrerCombinaison(combinaison)
@@ -119,6 +167,7 @@ class RoomJournalRepositoryInstrumentedTest {
 
     private fun openRepository(): RoomJournalRepository {
         val db = Room.databaseBuilder(context, JournalDatabase::class.java, databaseName)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         database = db

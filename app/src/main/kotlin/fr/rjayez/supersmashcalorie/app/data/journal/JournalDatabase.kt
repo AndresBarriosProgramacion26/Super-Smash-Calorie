@@ -93,9 +93,16 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** Ajoute l'unité de quantité aux entrées existantes, qui restent en grammes. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `entree` ADD COLUMN `unite` TEXT NOT NULL DEFAULT 'G'")
+    }
+}
+
 @Database(
     entities = [EntreeEntity::class, CombinaisonEntity::class, LigneCombinaisonEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class JournalDatabase : RoomDatabase() {

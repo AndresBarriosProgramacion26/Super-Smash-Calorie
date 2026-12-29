@@ -26,6 +26,7 @@ import fr.rjayez.supersmashcalorie.app.ui.QuantityField
 import fr.rjayez.supersmashcalorie.app.ui.labelRes
 import fr.rjayez.supersmashcalorie.domain.Aliment
 import fr.rjayez.supersmashcalorie.domain.Creneau
+import fr.rjayez.supersmashcalorie.domain.Unite
 
 @Composable
 fun AddScreen(
@@ -33,6 +34,7 @@ fun AddScreen(
     onQueryChange: (String) -> Unit,
     onAlimentClick: (Aliment) -> Unit,
     onCreneauChange: (Creneau) -> Unit,
+    onUniteChange: (Unite) -> Unit,
     onQuantityChange: (String) -> Unit,
     onConfirmAdd: () -> Unit,
     onCancelAdd: () -> Unit,
@@ -58,6 +60,7 @@ fun AddScreen(
             aliment = selectedAliment,
             state = state,
             onCreneauChange = onCreneauChange,
+            onUniteChange = onUniteChange,
             onQuantityChange = onQuantityChange,
             onConfirmAdd = onConfirmAdd,
             onCancelAdd = onCancelAdd,
@@ -70,6 +73,7 @@ private fun AddEntreeDialog(
     aliment: Aliment,
     state: AddUiState,
     onCreneauChange: (Creneau) -> Unit,
+    onUniteChange: (Unite) -> Unit,
     onQuantityChange: (String) -> Unit,
     onConfirmAdd: () -> Unit,
     onCancelAdd: () -> Unit,
@@ -93,10 +97,31 @@ private fun AddEntreeDialog(
                         Text(stringResource(creneau.labelRes()))
                     }
                 }
+                if (aliment.liquide) {
+                    Text(stringResource(R.string.unit_label), style = MaterialTheme.typography.titleSmall)
+                    listOf(Unite.CL, Unite.G).forEach { unite ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().selectable(
+                                selected = state.selectedUnite == unite,
+                                onClick = { onUniteChange(unite) },
+                                role = Role.RadioButton,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = state.selectedUnite == unite, onClick = null)
+                            Text(
+                                stringResource(
+                                    if (unite == Unite.CL) R.string.unit_cl else R.string.unit_g,
+                                ),
+                            )
+                        }
+                    }
+                }
                 QuantityField(
                     value = state.quantityInput,
                     onValueChange = onQuantityChange,
                     error = state.quantityError,
+                    unite = state.selectedUnite,
                 )
             }
         },

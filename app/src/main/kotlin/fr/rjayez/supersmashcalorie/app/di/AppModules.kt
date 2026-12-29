@@ -8,6 +8,7 @@ import fr.rjayez.supersmashcalorie.app.data.aliments.copyBundledDatabase
 import fr.rjayez.supersmashcalorie.app.data.journal.JOURNAL_DATABASE_NAME
 import fr.rjayez.supersmashcalorie.app.data.journal.JournalDatabase
 import fr.rjayez.supersmashcalorie.app.data.journal.MIGRATION_1_2
+import fr.rjayez.supersmashcalorie.app.data.journal.MIGRATION_2_3
 import fr.rjayez.supersmashcalorie.app.data.journal.RoomJournalRepository
 import fr.rjayez.supersmashcalorie.app.feature.add.AddViewModel
 import fr.rjayez.supersmashcalorie.app.feature.day.DayViewModel
@@ -45,7 +46,7 @@ val alimentsModule = module {
 val journalModule = module {
     single {
         Room.databaseBuilder(androidContext(), JournalDatabase::class.java, JOURNAL_DATABASE_NAME)
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
     single<DepotJournal> {

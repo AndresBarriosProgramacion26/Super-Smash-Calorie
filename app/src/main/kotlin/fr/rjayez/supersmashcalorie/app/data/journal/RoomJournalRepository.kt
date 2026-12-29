@@ -5,6 +5,7 @@ import fr.rjayez.supersmashcalorie.domain.Creneau
 import fr.rjayez.supersmashcalorie.domain.DepotJournal
 import fr.rjayez.supersmashcalorie.domain.Entree
 import fr.rjayez.supersmashcalorie.domain.LigneCombinaison
+import fr.rjayez.supersmashcalorie.domain.Unite
 import java.time.LocalDate
 
 /** Dépôt des entrées du journal et des combinaisons adossé à la base utilisateur Room. */
@@ -60,6 +61,7 @@ internal fun EntreeEntity.toEntree(): Entree = Entree(
     proteinesPour100g = proteinesPour100g,
     glucidesPour100g = glucidesPour100g,
     lipidesPour100g = lipidesPour100g,
+    unite = Unite.valueOf(unite),
 )
 
 /** Convertit une entrée du domaine en ligne Room. */
@@ -74,6 +76,7 @@ internal fun Entree.toEntity(): EntreeEntity = EntreeEntity(
     proteinesPour100g = proteinesPour100g,
     glucidesPour100g = glucidesPour100g,
     lipidesPour100g = lipidesPour100g,
+    unite = unite.name,
 )
 
 internal fun LigneCombinaisonEntity.toLigne(): LigneCombinaison = LigneCombinaison(
