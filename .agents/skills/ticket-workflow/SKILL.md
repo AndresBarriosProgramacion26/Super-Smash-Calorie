@@ -58,6 +58,8 @@ Appliquer les étapes dans l'ordre. Ne pas passer à l'étape suivante tant que 
   - titre lisible, en français, qui reprend le sujet du ticket ;
   - corps avec le résumé du changement, `Closes #<numéro>`, les commandes de vérification lancées et leur résultat réel, le résultat de la revue de code et le traitement des constats ;
   - ce qui n'a pas été vérifié.
+- Ne pas hésiter à faire des commits atomiques pour les micro-fonctionnalités : un commit par étape cohérente et testée, plutôt qu'un seul commit fourre-tout.
+- Toujours commiter et créer la PR à la fin de la réalisation du ticket.
 - Ne pas fermer l'issue à la main : `Closes #<numéro>` la fermera au merge.
 
 ## Réponse finale
