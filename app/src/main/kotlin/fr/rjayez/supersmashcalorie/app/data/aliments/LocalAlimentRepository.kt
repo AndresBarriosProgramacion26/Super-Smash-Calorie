@@ -33,7 +33,7 @@ class LocalAlimentRepository(private val databaseFile: File) : DepotAliments {
         // Préfiltre SQL pour éviter de charger toute la base ; la correspondance et le tri restent dans le domaine.
         // shortcut: LIKE '%...%' scanne toute la table, passer à FTS si la recherche est trop lente sur téléphone.
         SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
-            database.rawQuery("$SELECT_COLUMNS FROM aliment WHERE $where", args).use { cursor ->
+            database.rawQuery("$SELECT_COLUMNS FROM aliment WHERE $where LIMIT $MAX_SEARCH_RESULTS", args).use { cursor ->
                 val aliments = mutableListOf<Aliment>()
                 while (cursor.moveToNext()) {
                     aliments += cursor.toAliment()
@@ -70,6 +70,8 @@ class LocalAlimentRepository(private val databaseFile: File) : DepotAliments {
                 "kcal, proteines, glucides, lipides, liquide"
         const val QUERY_BY_ID = "$SELECT_COLUMNS FROM aliment WHERE id = ?"
         const val QUERY_BY_CODE_BARRES = "$SELECT_COLUMNS FROM aliment WHERE code_barres = ? LIMIT 1"
+        // A broad search must not materialize the entire Open Food Facts database on a phone.
+        const val MAX_SEARCH_RESULTS = 100
     }
 }
 
