@@ -68,6 +68,7 @@ Appliquer les étapes dans l'ordre. Ne pas passer à l'étape suivante tant que 
 
 Répondre brièvement, dans la langue de l'utilisateur :
 
+- Résumé du ticket en une ligne.
 - ce qui a changé ;
 - les tests et la couverture réellement observés (chiffre mesuré, ou « non mesurée ») ;
 - les constats de la revue et leur traitement ;
