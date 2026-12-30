@@ -32,6 +32,10 @@ Le code n'est pas encore commencé (point de départ : issue #1). Quand le proje
 
 Après un changement, lancer la plus petite vérification qui le couvre (compile, typecheck ou test ciblé), pas toute la suite. Ne pas écrire de test pour un changement trivial de texte ou de style.
 
+## Documentation des bibliothèques (MCP Context7)
+
+Le projet a accès au serveur MCP Context7 pour la documentation à jour des bibliothèques et des API. L'utiliser quand la réponse dépend de la version ou de l'API exacte d'une bibliothèque (Android, Kotlin, Compose, Koin, Gradle, etc.), au lieu de se fier à la mémoire du modèle. Ne pas l'utiliser pour les règles métier du projet : leur source reste la documentation du dépôt.
+
 ## Langue
 
 - Interface, issues, docs, noms de tests : en français, avec accents et termes du glossaire.
