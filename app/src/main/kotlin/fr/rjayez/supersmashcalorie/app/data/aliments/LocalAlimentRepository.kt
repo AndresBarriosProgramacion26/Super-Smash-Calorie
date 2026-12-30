@@ -46,15 +46,17 @@ class LocalAlimentRepository(
         if (terms.isEmpty()) return emptyList()
         val where = terms.joinToString(" AND ") { "nom_normalise LIKE ? ESCAPE '\\'" }
         val args = terms.map { "%${escapeLike(it)}%" }.toTypedArray()
-        // Préfiltre SQL pour éviter de charger toute la base ; la correspondance et le tri restent dans le domaine.
+        // Préfiltre SQL et plafond pour borner la mémoire ; la correspondance et le tri restent dans le domaine.
         // shortcut: LIKE '%...%' scanne toute la table, passer à FTS si la recherche est trop lente sur téléphone.
+        // shortcut: plafond fixe à 50 résultats, ajouter une pagination si l'interface doit en montrer plus.
         SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
             database.rawQuery("$SELECT_COLUMNS FROM aliment WHERE $where", args).use { cursor ->
-                val aliments = mutableListOf<Aliment>()
-                while (cursor.moveToNext()) {
-                    aliments += cursor.toAliment()
+                val candidats = sequence {
+                    while (cursor.moveToNext()) {
+                        yield(cursor.toAliment())
+                    }
                 }
-                return rechercherAliments(aliments, requete)
+                return rechercherAliments(candidats, requete, SEARCH_RESULT_LIMIT)
             }
         }
     }
@@ -86,6 +88,7 @@ class LocalAlimentRepository(
                 "kcal, proteines, glucides, lipides, liquide"
         const val QUERY_BY_ID = "$SELECT_COLUMNS FROM aliment WHERE id = ?"
         const val QUERY_BY_CODE_BARRES = "$SELECT_COLUMNS FROM aliment WHERE code_barres = ? LIMIT 1"
+        const val SEARCH_RESULT_LIMIT = 50
     }
 }
 
