@@ -1,13 +1,16 @@
 package fr.rjayez.supersmashcalorie.app.feature.add
 
+import fr.rjayez.supersmashcalorie.app.ui.ActionFeedback
 import fr.rjayez.supersmashcalorie.domain.Aliment
 import fr.rjayez.supersmashcalorie.domain.Combinaison
 import fr.rjayez.supersmashcalorie.domain.Creneau
 import fr.rjayez.supersmashcalorie.domain.DepotAliments
 import fr.rjayez.supersmashcalorie.domain.DepotJournal
 import fr.rjayez.supersmashcalorie.domain.Entree
+import fr.rjayez.supersmashcalorie.domain.ErreurPortionPersonnelle
 import fr.rjayez.supersmashcalorie.domain.ErreurQuantite
 import fr.rjayez.supersmashcalorie.domain.PortionParDefaut
+import fr.rjayez.supersmashcalorie.domain.PortionPersonnelle
 import fr.rjayez.supersmashcalorie.domain.Recette
 import fr.rjayez.supersmashcalorie.domain.ScannerCodeBarres
 import fr.rjayez.supersmashcalorie.domain.Source
@@ -24,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -153,6 +157,10 @@ class AddViewModelTest {
                 if (requete == "yaourt") viewModel.onQueryChange("banane")
                 return if (requete == "yaourt") listOf(yaourt) else listOf(banane)
             }
+
+            override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = null
+
+            override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) = Unit
         }
         viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
 
@@ -169,6 +177,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher, clock)
 
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         assertEquals(banane, viewModel.state.value.selectedAliment)
         viewModel.onCreneauChange(Creneau.COLLATION)
         assertEquals(Creneau.COLLATION, viewModel.state.value.selectedCreneau)
@@ -198,6 +207,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher, clock)
 
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DINER)
         viewModel.onQuantityChange("100")
         viewModel.onConfirmAdd()
@@ -215,6 +225,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher, clock = { now })
 
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
         viewModel.onQuantityChange("100")
         now = LocalDateTime.of(2026, 12, 28, 0, 1)
@@ -229,6 +240,7 @@ class AddViewModelTest {
         val journal = FakeJournalRepository()
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
 
         viewModel.onQuantityChange("abc")
@@ -253,6 +265,7 @@ class AddViewModelTest {
     fun `changer la quantité efface l'erreur affichée`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(banane.copy(categorie = null))
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
         viewModel.onConfirmAdd()
         assertEquals(ErreurQuantite.VIDE, viewModel.state.value.quantityError)
@@ -271,6 +284,7 @@ class AddViewModelTest {
         viewModel.onConfirmAdd()
 
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         viewModel.onQuantityChange("150")
         viewModel.onConfirmAdd()
         advanceUntilIdle()
@@ -284,6 +298,7 @@ class AddViewModelTest {
     fun `annuler l'ajout vide la sélection et l'erreur`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
         viewModel.onQuantityChange("abc")
         viewModel.onConfirmAdd()
@@ -303,6 +318,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         assertEquals(Unite.CL, viewModel.state.value.selectedUnite)
         viewModel.onCreneauChange(Creneau.COLLATION)
         viewModel.onQuantityChange("33")
@@ -323,6 +339,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         viewModel.onUniteChange(Unite.G)
         assertEquals(Unite.G, viewModel.state.value.selectedUnite)
         viewModel.onCreneauChange(Creneau.DEJEUNER)
@@ -340,6 +357,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
 
         viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
         assertEquals(Unite.G, viewModel.state.value.selectedUnite)
 
         viewModel.onUniteChange(Unite.CL)
@@ -351,6 +369,7 @@ class AddViewModelTest {
     fun `changer d'unité efface l'erreur de quantité`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(soda.copy(categorie = null))
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
         viewModel.onConfirmAdd()
         assertEquals(ErreurQuantite.VIDE, viewModel.state.value.quantityError)
@@ -366,6 +385,7 @@ class AddViewModelTest {
         val journal = FakeJournalRepository()
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         viewModel.onCreneauChange(Creneau.DEJEUNER)
 
         viewModel.onQuantityChange("0")
@@ -390,6 +410,7 @@ class AddViewModelTest {
     fun `annuler l'ajout d'une boisson remet l'unité par défaut`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         assertEquals(Unite.CL, viewModel.state.value.selectedUnite)
 
         viewModel.onCancelAdd()
@@ -404,6 +425,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(pates)
+        advanceUntilIdle()
 
         assertEquals(PortionParDefaut("1 bol", 250.0), viewModel.state.value.portionParDefaut)
         assertEquals("250", viewModel.state.value.quantityInput)
@@ -423,6 +445,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(pates)
+        advanceUntilIdle()
         viewModel.onQuantityChange("300")
         assertEquals("300", viewModel.state.value.quantityInput)
         assertEquals(PortionParDefaut("1 bol", 250.0), viewModel.state.value.portionParDefaut)
@@ -432,6 +455,7 @@ class AddViewModelTest {
 
         assertEquals(300.0, journal.enregistrees.single().quantiteG, 0.0)
         viewModel.onAlimentClick(pates)
+        advanceUntilIdle()
         assertEquals("250", viewModel.state.value.quantityInput)
     }
 
@@ -441,6 +465,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(banane.copy(categorie = "catégorie inconnue"))
+        advanceUntilIdle()
         assertNull(viewModel.state.value.portionParDefaut)
         assertEquals("", viewModel.state.value.quantityInput)
         viewModel.onCreneauChange(Creneau.DEJEUNER)
@@ -457,6 +482,7 @@ class AddViewModelTest {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
 
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
 
         assertEquals(Unite.CL, viewModel.state.value.selectedUnite)
         assertEquals(PortionParDefaut("1 verre", 200.0), viewModel.state.value.portionParDefaut)
@@ -474,6 +500,7 @@ class AddViewModelTest {
     fun `changer d'unité reconvertit une portion proposée non modifiée`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         assertEquals("20", viewModel.state.value.quantityInput)
 
         viewModel.onUniteChange(Unite.G)
@@ -488,6 +515,7 @@ class AddViewModelTest {
     fun `changer d'unité garde une quantité corrigée par l'utilisateur`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(soda)
+        advanceUntilIdle()
         viewModel.onQuantityChange("33")
 
         viewModel.onUniteChange(Unite.G)
@@ -499,6 +527,7 @@ class AddViewModelTest {
     fun `annuler l'ajout efface la portion par défaut`() = runTest(dispatcher) {
         val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), FakeJournalRepository(), dispatcher)
         viewModel.onAlimentClick(pates)
+        advanceUntilIdle()
         assertEquals(PortionParDefaut("1 bol", 250.0), viewModel.state.value.portionParDefaut)
 
         viewModel.onCancelAdd()
@@ -506,6 +535,193 @@ class AddViewModelTest {
         assertNull(viewModel.state.value.portionParDefaut)
         assertEquals("", viewModel.state.value.quantityInput)
     }
+
+    @Test
+    fun `enregistrer une portion personnelle la retrouve et préremplit la quantité à l'ajout suivant`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(emptyMap())
+            val journal = FakeJournalRepository()
+            val viewModel = AddViewModel(repository, journal, dispatcher)
+            viewModel.onAlimentClick(pates)
+            advanceUntilIdle()
+
+            viewModel.onQuantityChange("280")
+            viewModel.onPortionNomChange("mon bol de pâtes")
+            viewModel.onSavePortionPersonnelle()
+            advanceUntilIdle()
+
+            assertEquals(
+                PortionPersonnelle(pates.id, "mon bol de pâtes", 280.0),
+                repository.portionPersonnelle(pates.id),
+            )
+            assertTrue(viewModel.state.value.portionSaved)
+            assertEquals("", viewModel.state.value.portionNomInput)
+            assertNull(viewModel.state.value.portionNomError)
+
+            viewModel.onCancelAdd()
+            viewModel.onAlimentClick(pates)
+            advanceUntilIdle()
+
+            assertEquals(
+                PortionPersonnelle(pates.id, "mon bol de pâtes", 280.0),
+                viewModel.state.value.portionPersonnelle,
+            )
+            assertEquals("280", viewModel.state.value.quantityInput)
+            viewModel.onCreneauChange(Creneau.DEJEUNER)
+            viewModel.onConfirmAdd()
+            advanceUntilIdle()
+
+            assertEquals(280.0, journal.enregistrees.single().quantiteG, 0.0)
+        }
+
+    @Test
+    fun `la portion personnelle reste modifiable avant validation sans changer la portion enregistrée`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(emptyMap())
+            repository.portions[pates.id] = PortionPersonnelle(pates.id, "mon bol", 280.0)
+            val journal = FakeJournalRepository()
+            val viewModel = AddViewModel(repository, journal, dispatcher)
+            viewModel.onAlimentClick(pates)
+            advanceUntilIdle()
+            assertEquals("280", viewModel.state.value.quantityInput)
+
+            viewModel.onQuantityChange("300")
+            viewModel.onCreneauChange(Creneau.DEJEUNER)
+            viewModel.onConfirmAdd()
+            advanceUntilIdle()
+
+            assertEquals(300.0, journal.enregistrees.single().quantiteG, 0.0)
+            assertEquals(280.0, repository.portionPersonnelle(pates.id)?.grammes)
+        }
+
+    @Test
+    fun `un nom vide affiche l'erreur typée sans enregistrer la portion personnelle`() = runTest(dispatcher) {
+        val repository = FakeAlimentRepository(emptyMap())
+        val viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
+        viewModel.onAlimentClick(pates)
+        advanceUntilIdle()
+
+        viewModel.onQuantityChange("280")
+        viewModel.onPortionNomChange("   ")
+        viewModel.onSavePortionPersonnelle()
+        advanceUntilIdle()
+
+        assertEquals(ErreurPortionPersonnelle.NOM_VIDE, viewModel.state.value.portionNomError)
+        assertFalse(viewModel.state.value.portionSaved)
+        assertNull(viewModel.state.value.portionPersonnelle)
+        assertTrue(repository.portionsEnregistrees.isEmpty())
+
+        viewModel.onPortionNomChange("mon bol")
+        assertNull(viewModel.state.value.portionNomError)
+    }
+
+    @Test
+    fun `une quantité invalide affiche l'erreur typée sans enregistrer la portion personnelle`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(emptyMap())
+            val viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
+            viewModel.onAlimentClick(pates)
+            advanceUntilIdle()
+
+            viewModel.onQuantityChange("abc")
+            viewModel.onPortionNomChange("mon bol")
+            viewModel.onSavePortionPersonnelle()
+            advanceUntilIdle()
+
+            assertEquals(ErreurQuantite.NON_NUMERIQUE, viewModel.state.value.quantityError)
+            assertNull(viewModel.state.value.portionNomError)
+            assertFalse(viewModel.state.value.portionSaved)
+            assertTrue(repository.portionsEnregistrees.isEmpty())
+        }
+
+    @Test
+    fun `enregistrer une portion personnelle sans aliment sélectionné ne fait rien`() = runTest(dispatcher) {
+        val repository = FakeAlimentRepository(emptyMap())
+        val viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
+
+        viewModel.onPortionNomChange("mon bol")
+        viewModel.onSavePortionPersonnelle()
+        advanceUntilIdle()
+
+        assertTrue(repository.portionsEnregistrees.isEmpty())
+        assertFalse(viewModel.state.value.portionSaved)
+    }
+
+    @Test
+    fun `une portion personnelle de boisson est stockée en grammes et proposée en centilitres`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(emptyMap())
+            val viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
+            viewModel.onAlimentClick(soda)
+            advanceUntilIdle()
+
+            viewModel.onQuantityChange("33")
+            viewModel.onPortionNomChange("mon grand verre")
+            viewModel.onSavePortionPersonnelle()
+            advanceUntilIdle()
+            assertEquals(
+                PortionPersonnelle(soda.id, "mon grand verre", 330.0),
+                repository.portionPersonnelle(soda.id),
+            )
+
+            viewModel.onCancelAdd()
+            viewModel.onAlimentClick(soda)
+            advanceUntilIdle()
+            assertEquals("33", viewModel.state.value.quantityInput)
+            assertEquals(Unite.CL, viewModel.state.value.selectedUnite)
+
+            viewModel.onUniteChange(Unite.G)
+            assertEquals("330", viewModel.state.value.quantityInput)
+            viewModel.onUniteChange(Unite.CL)
+            assertEquals("33", viewModel.state.value.quantityInput)
+        }
+
+    @Test
+    fun `réenregistrer une portion personnelle pour le même aliment remplace la précédente`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(emptyMap())
+            repository.portions[pates.id] = PortionPersonnelle(pates.id, "mon bol", 280.0)
+            val viewModel = AddViewModel(repository, FakeJournalRepository(), dispatcher)
+            viewModel.onAlimentClick(pates)
+            advanceUntilIdle()
+
+            viewModel.onQuantityChange("300")
+            viewModel.onPortionNomChange("grand bol")
+            viewModel.onSavePortionPersonnelle()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.portions.size)
+            assertEquals(
+                PortionPersonnelle(pates.id, "grand bol", 300.0),
+                repository.portionPersonnelle(pates.id),
+            )
+            assertEquals(
+                PortionPersonnelle(pates.id, "grand bol", 300.0),
+                viewModel.state.value.portionPersonnelle,
+            )
+        }
+
+    @Test
+    fun `un scan d'un produit avec portion personnelle la propose à la place de la portion par défaut`() =
+        runTest(dispatcher) {
+            val repository = FakeAlimentRepository(
+                resultsByQuery = emptyMap(),
+                alimentsParCode = mapOf("5449000000996" to soda),
+            )
+            repository.portions[soda.id] = PortionPersonnelle(soda.id, "ma canette", 330.0)
+            val viewModel = AddViewModel(
+                repository,
+                FakeJournalRepository(),
+                dispatcher,
+                scanner = FakeScanner("5449000000996"),
+            )
+
+            viewModel.onScanClick()
+            advanceUntilIdle()
+
+            assertEquals(PortionPersonnelle(soda.id, "ma canette", 330.0), viewModel.state.value.portionPersonnelle)
+            assertEquals("33", viewModel.state.value.quantityInput)
+        }
 
     @Test
     fun `un scan d'un produit présent ouvre l'ajout prérempli`() = runTest(dispatcher) {
@@ -665,6 +881,7 @@ class AddViewModelTest {
 
         viewModel.onManualCodeChange(" 96385074 ")
         viewModel.onManualCodeConfirm()
+        advanceUntilIdle()
 
         assertNull(viewModel.state.value.scan)
         assertEquals(eau, viewModel.state.value.selectedAliment)
@@ -685,6 +902,7 @@ class AddViewModelTest {
 
         viewModel.onManualCodeChange("96385074")
         viewModel.onManualCodeConfirm()
+        advanceUntilIdle()
 
         assertEquals(ScanUiState.NotFound("96385074"), viewModel.state.value.scan)
         assertNull(viewModel.state.value.selectedAliment)
@@ -762,6 +980,149 @@ class AddViewModelTest {
         assertEquals(0, scanner.appels)
     }
 
+    @Test
+    fun `ajouter une entrée donne un retour et onFeedbackShown l'efface`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
+        viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
+        viewModel.onCreneauChange(Creneau.DEJEUNER)
+        viewModel.onQuantityChange("100")
+
+        viewModel.onConfirmAdd()
+        advanceUntilIdle()
+
+        assertEquals(ActionFeedback.ENTREE_AJOUTEE, viewModel.state.value.feedback)
+
+        viewModel.onFeedbackShown()
+
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `une quantité invalide ou un ajout annulé ne donne pas de retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = AddViewModel(FakeAlimentRepository(emptyMap()), journal, dispatcher)
+        viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
+        viewModel.onCreneauChange(Creneau.DEJEUNER)
+        viewModel.onQuantityChange("0")
+
+        viewModel.onConfirmAdd()
+        assertNull(viewModel.state.value.feedback)
+
+        viewModel.onCancelAdd()
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `ouvrir l'ajout depuis le plus central présélectionne le créneau selon l'heure`() =
+        runTest(dispatcher) {
+            val cas = listOf(
+                LocalDateTime.of(2026, 12, 27, 4, 59) to Creneau.DINER,
+                LocalDateTime.of(2026, 12, 27, 5, 0) to Creneau.PETIT_DEJEUNER,
+                LocalDateTime.of(2026, 12, 27, 10, 59) to Creneau.PETIT_DEJEUNER,
+                LocalDateTime.of(2026, 12, 27, 11, 0) to Creneau.DEJEUNER,
+                LocalDateTime.of(2026, 12, 27, 14, 59) to Creneau.DEJEUNER,
+                LocalDateTime.of(2026, 12, 27, 15, 0) to Creneau.COLLATION,
+                LocalDateTime.of(2026, 12, 27, 18, 29) to Creneau.COLLATION,
+                LocalDateTime.of(2026, 12, 27, 18, 30) to Creneau.DINER,
+                LocalDateTime.of(2026, 12, 27, 23, 59) to Creneau.DINER,
+            )
+            cas.forEach { (instant, attendu) ->
+                val viewModel = AddViewModel(
+                    FakeAlimentRepository(emptyMap()),
+                    FakeJournalRepository(),
+                    dispatcher,
+                    clock = { instant },
+                )
+                viewModel.onOpen()
+                viewModel.onAlimentClick(banane)
+                advanceUntilIdle()
+                assertEquals(instant.toString(), attendu, viewModel.state.value.selectedCreneau)
+            }
+        }
+
+    @Test
+    fun `ouvrir l'ajout depuis une carte présélectionne son créneau`() = runTest(dispatcher) {
+        val viewModel = AddViewModel(
+            FakeAlimentRepository(emptyMap()),
+            FakeJournalRepository(),
+            dispatcher,
+            clock = { LocalDateTime.of(2026, 12, 27, 20, 0) },
+        )
+
+        viewModel.onOpen(Creneau.COLLATION)
+        viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
+
+        assertEquals(Creneau.COLLATION, viewModel.state.value.selectedCreneau)
+    }
+
+    @Test
+    fun `le créneau choisi dans une fiche reste celui des fiches suivantes de la session`() =
+        runTest(dispatcher) {
+            val journal = FakeJournalRepository()
+            val viewModel = AddViewModel(
+                FakeAlimentRepository(emptyMap()),
+                journal,
+                dispatcher,
+                clock = { LocalDateTime.of(2026, 12, 27, 20, 0) },
+            )
+
+            viewModel.onOpen(Creneau.DEJEUNER)
+            viewModel.onAlimentClick(banane)
+            advanceUntilIdle()
+            viewModel.onQuantityChange("100")
+            viewModel.onConfirmAdd()
+            advanceUntilIdle()
+            assertEquals(Creneau.DEJEUNER, journal.enregistrees.single().creneau)
+
+            viewModel.onAlimentClick(yaourt)
+            advanceUntilIdle()
+            assertEquals(Creneau.DEJEUNER, viewModel.state.value.selectedCreneau)
+
+            viewModel.onCreneauChange(Creneau.COLLATION)
+            viewModel.onCancelAdd()
+            viewModel.onAlimentClick(banane)
+            advanceUntilIdle()
+            assertEquals(Creneau.COLLATION, viewModel.state.value.selectedCreneau)
+        }
+
+    @Test
+    fun `ouvrir l'ajout depuis le scan garde le créneau choisi dans la session`() = runTest(dispatcher) {
+        val viewModel = AddViewModel(
+            FakeAlimentRepository(emptyMap()),
+            FakeJournalRepository(),
+            dispatcher,
+            clock = { LocalDateTime.of(2026, 12, 27, 20, 0) },
+        )
+
+        viewModel.onOpen(Creneau.DEJEUNER)
+        viewModel.onCancelAdd()
+        viewModel.onOpenForScan()
+        viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
+
+        assertEquals(Creneau.DEJEUNER, viewModel.state.value.selectedCreneau)
+    }
+
+    @Test
+    fun `ouvrir l'ajout depuis le scan sans session utilise le créneau de l'heure`() = runTest(dispatcher) {
+        val viewModel = AddViewModel(
+            FakeAlimentRepository(emptyMap()),
+            FakeJournalRepository(),
+            dispatcher,
+            clock = { LocalDateTime.of(2026, 12, 27, 16, 0) },
+        )
+
+        viewModel.onOpenForScan()
+        viewModel.onAlimentClick(banane)
+        advanceUntilIdle()
+
+        assertEquals(Creneau.COLLATION, viewModel.state.value.selectedCreneau)
+    }
+
     private class FakeScanner(private val results: ArrayDeque<String?>) : ScannerCodeBarres {
         constructor(vararg results: String?) : this(ArrayDeque(results.toList()))
 
@@ -779,6 +1140,8 @@ class AddViewModelTest {
     ) : DepotAliments {
         val queries = mutableListOf<String>()
         val codes = mutableListOf<String>()
+        val portions = mutableMapOf<String, PortionPersonnelle>()
+        val portionsEnregistrees = mutableListOf<PortionPersonnelle>()
 
         override fun trouverParId(id: String): Aliment? = null
 
@@ -790,6 +1153,13 @@ class AddViewModelTest {
         override fun rechercher(requete: String): List<Aliment> {
             queries += requete
             return resultsByQuery[requete].orEmpty()
+        }
+
+        override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = portions[alimentId]
+
+        override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) {
+            portions[portion.alimentId] = portion
+            portionsEnregistrees += portion
         }
     }
 

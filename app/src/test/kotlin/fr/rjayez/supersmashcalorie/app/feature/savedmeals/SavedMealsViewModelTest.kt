@@ -1,5 +1,6 @@
 package fr.rjayez.supersmashcalorie.app.feature.savedmeals
 
+import fr.rjayez.supersmashcalorie.app.ui.ActionFeedback
 import fr.rjayez.supersmashcalorie.domain.Aliment
 import fr.rjayez.supersmashcalorie.domain.Combinaison
 import fr.rjayez.supersmashcalorie.domain.Creneau
@@ -10,6 +11,7 @@ import fr.rjayez.supersmashcalorie.domain.ErreurAjoutCombinaison
 import fr.rjayez.supersmashcalorie.domain.ErreurCombinaison
 import fr.rjayez.supersmashcalorie.domain.ErreurQuantite
 import fr.rjayez.supersmashcalorie.domain.LigneCombinaison
+import fr.rjayez.supersmashcalorie.domain.PortionPersonnelle
 import fr.rjayez.supersmashcalorie.domain.Recette
 import fr.rjayez.supersmashcalorie.domain.Source
 import fr.rjayez.supersmashcalorie.domain.apport
@@ -392,6 +394,10 @@ class SavedMealsViewModelTest {
                 if (requete == "pain") viewModel.onEditorQueryChange("beurre")
                 return if (requete == "pain") listOf(pain) else listOf(beurre)
             }
+
+            override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = null
+
+            override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) = Unit
         }
         viewModel = SavedMealsViewModel(FakeJournalRepository(), aliments, dispatcher)
         advanceUntilIdle()
@@ -683,6 +689,77 @@ class SavedMealsViewModelTest {
         assertTrue(journal.entrees.isEmpty())
     }
 
+    @Test
+    fun `enregistrer une combinaison donne un retour et onFeedbackShown l'efface`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val aliments = FakeAlimentRepository(mapOf("pain" to listOf(pain)))
+        val viewModel = SavedMealsViewModel(journal, aliments, dispatcher)
+        advanceUntilIdle()
+        viewModel.onAddClick()
+        viewModel.onEditorNomChange("Petit-déjeuner")
+        ajouterLigne(viewModel, "pain", pain, "60")
+
+        viewModel.onEditorConfirm()
+        assertEquals(ActionFeedback.COMBINAISON_ENREGISTREE, viewModel.state.value.feedback)
+        advanceUntilIdle()
+        assertEquals(ActionFeedback.COMBINAISON_ENREGISTREE, viewModel.state.value.feedback)
+
+        viewModel.onFeedbackShown()
+
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `valider une combinaison invalide ne donne pas de retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = SavedMealsViewModel(journal, FakeAlimentRepository(emptyMap()), dispatcher)
+        advanceUntilIdle()
+        viewModel.onAddClick()
+
+        viewModel.onEditorConfirm()
+
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `ajouter une combinaison à un créneau donne un retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val combinaison = Combinaison(
+            id = 3,
+            nom = "Petit-déjeuner",
+            lignes = listOf(LigneCombinaison(pain.id, pain.nom, 60.0)),
+        )
+        journal.combinaisons += combinaison
+        val aliments = FakeAlimentRepository(emptyMap(), mapOf(pain.id to pain))
+        val viewModel = SavedMealsViewModel(journal, aliments, dispatcher)
+        advanceUntilIdle()
+        viewModel.onAjouterClick(combinaison)
+        viewModel.onAjoutCreneauChange(Creneau.DEJEUNER)
+
+        viewModel.onAjoutConfirm()
+        advanceUntilIdle()
+
+        assertEquals(ActionFeedback.COMBINAISON_AJOUTEE, viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `supprimer une combinaison donne un retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val existante = Combinaison(
+            id = 4,
+            nom = "Petit-déjeuner",
+            lignes = listOf(LigneCombinaison(pain.id, pain.nom, 60.0)),
+        )
+        journal.combinaisons += existante
+        val viewModel = SavedMealsViewModel(journal, FakeAlimentRepository(emptyMap()), dispatcher)
+        advanceUntilIdle()
+
+        viewModel.onDeleteClick(existante)
+        advanceUntilIdle()
+
+        assertEquals(ActionFeedback.COMBINAISON_SUPPRIMEE, viewModel.state.value.feedback)
+    }
+
     private suspend fun TestScope.ajouterLigne(
         viewModel: SavedMealsViewModel,
         requete: String,
@@ -710,6 +787,10 @@ class SavedMealsViewModelTest {
             queries += requete
             return resultsByQuery[requete].orEmpty()
         }
+
+        override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = null
+
+        override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) = Unit
     }
 
     private class FakeJournalRepository : DepotJournal {

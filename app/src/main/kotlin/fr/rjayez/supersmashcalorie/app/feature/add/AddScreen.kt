@@ -1,47 +1,71 @@
 package fr.rjayez.supersmashcalorie.app.feature.add
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import fr.rjayez.supersmashcalorie.app.R
 import fr.rjayez.supersmashcalorie.app.ui.AlimentResultRow
+import fr.rjayez.supersmashcalorie.app.ui.CreneauChips
 import fr.rjayez.supersmashcalorie.app.ui.ErrorMessage
+import fr.rjayez.supersmashcalorie.app.ui.FormLayout
 import fr.rjayez.supersmashcalorie.app.ui.QuantityField
+import fr.rjayez.supersmashcalorie.app.ui.SmashBottomSheet
 import fr.rjayez.supersmashcalorie.app.ui.SmashButton
+import fr.rjayez.supersmashcalorie.app.ui.SmashChip
+import fr.rjayez.supersmashcalorie.app.ui.SmashChipGroup
+import fr.rjayez.supersmashcalorie.app.ui.SmashSecondaryButton
+import fr.rjayez.supersmashcalorie.app.ui.SmashTextField
 import fr.rjayez.supersmashcalorie.app.ui.SmashTextButton
 import fr.rjayez.supersmashcalorie.app.ui.formatGrammes
 import fr.rjayez.supersmashcalorie.app.ui.formatKcal
-import fr.rjayez.supersmashcalorie.app.ui.labelRes
+import fr.rjayez.supersmashcalorie.app.ui.formatValeur
+import fr.rjayez.supersmashcalorie.app.ui.isCompactLandscapeForm
+import fr.rjayez.supersmashcalorie.app.ui.messageRes
+import fr.rjayez.supersmashcalorie.app.ui.theme.SkewedShape
+import fr.rjayez.supersmashcalorie.app.ui.theme.SmashColors
 import fr.rjayez.supersmashcalorie.app.ui.theme.Spacings
 import fr.rjayez.supersmashcalorie.domain.Aliment
 import fr.rjayez.supersmashcalorie.domain.Creneau
+import fr.rjayez.supersmashcalorie.domain.GRAMMES_PAR_CENTILITRE
+import fr.rjayez.supersmashcalorie.domain.PortionParDefaut
 import fr.rjayez.supersmashcalorie.domain.Unite
 
 @Composable
@@ -54,6 +78,8 @@ fun AddScreen(
     onQuantityChange: (String) -> Unit,
     onConfirmAdd: () -> Unit,
     onCancelAdd: () -> Unit,
+    onPortionNomChange: (String) -> Unit = {},
+    onSavePortionPersonnelle: () -> Unit = {},
     onScanClick: () -> Unit = {},
     onScanRetry: () -> Unit = {},
     onScanCancel: () -> Unit = {},
@@ -62,7 +88,11 @@ fun AddScreen(
     onManualCodeConfirm: () -> Unit = {},
     scanPreview: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    startScan: Boolean = false,
+    onStartScanHandled: (() -> Unit)? = null,
 ) {
+    var scanDemarre by remember { mutableStateOf(false) }
     val scan = state.scan
     if (scan != null) {
         ScanScreen(
@@ -89,49 +119,97 @@ fun AddScreen(
             permissionRefusee = true
         }
     }
-    Column(modifier = modifier.fillMaxSize().padding(Spacings.md)) {
-        SmashButton(
-            onClick = {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    permissionRefusee = false
-                    onScanClick()
-                } else {
-                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
+    val demanderScan: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
         ) {
-            Text(stringResource(R.string.scan_action))
+            permissionRefusee = false
+            onScanClick()
+        } else {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
         }
-        if (permissionRefusee) {
-            ErrorMessage(R.string.scan_permission_denied, modifier = Modifier.padding(top = Spacings.sm))
-            SmashTextButton(
-                onClick = {
-                    permissionRefusee = false
-                    onManualCodeClick()
-                },
-            ) {
-                Text(stringResource(R.string.scan_manual_entry))
+    }
+    LaunchedEffect(startScan) {
+        if (startScan && !scanDemarre) {
+            scanDemarre = true
+            onStartScanHandled?.invoke()
+            demanderScan()
+        }
+    }
+    val compact = isCompactLandscapeForm()
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = FormLayout.maxWidth)
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .padding(horizontal = Spacings.md)
+                .padding(top = Spacings.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacings.sm),
+        ) {
+            if (onBack != null && !compact) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(R.string.back_action),
+                            tint = SmashColors.Texte,
+                        )
+                    }
+                }
             }
-        }
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            label = { Text(stringResource(R.string.search_food)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = Spacings.sm),
-        )
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(state.results, key = { it.id }) { aliment ->
-                AlimentResultRow(aliment, onClick = { onAlimentClick(aliment) })
+            SmashTextField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                labelRes = R.string.search_food,
+                trailingIcon = {
+                    IconButton(onClick = { demanderScan() }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_scan),
+                            contentDescription = stringResource(R.string.scan_action),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+            )
+            if (permissionRefusee) {
+                ErrorMessage(R.string.scan_permission_denied)
+                SmashTextButton(
+                    onClick = {
+                        permissionRefusee = false
+                        onManualCodeClick()
+                    },
+                ) {
+                    Text(stringResource(R.string.scan_manual_entry))
+                }
+                SmashTextButton(
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        context.startActivity(intent)
+                    },
+                ) {
+                    Text(stringResource(R.string.scan_settings_action))
+                }
+            }
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(state.results, key = { it.id }) { aliment ->
+                    AlimentResultRow(aliment, onClick = { onAlimentClick(aliment) })
+                }
             }
         }
     }
     val selectedAliment = state.selectedAliment
     if (selectedAliment != null) {
-        AddEntreeDialog(
+        AddEntreeSheet(
             aliment = selectedAliment,
             state = state,
             onCreneauChange = onCreneauChange,
@@ -139,12 +217,14 @@ fun AddScreen(
             onQuantityChange = onQuantityChange,
             onConfirmAdd = onConfirmAdd,
             onCancelAdd = onCancelAdd,
+            onPortionNomChange = onPortionNomChange,
+            onSavePortionPersonnelle = onSavePortionPersonnelle,
         )
     }
 }
 
 @Composable
-private fun AddEntreeDialog(
+private fun AddEntreeSheet(
     aliment: Aliment,
     state: AddUiState,
     onCreneauChange: (Creneau) -> Unit,
@@ -152,92 +232,147 @@ private fun AddEntreeDialog(
     onQuantityChange: (String) -> Unit,
     onConfirmAdd: () -> Unit,
     onCancelAdd: () -> Unit,
+    onPortionNomChange: (String) -> Unit,
+    onSavePortionPersonnelle: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onCancelAdd,
-        title = { Text(aliment.nom) },
-        text = {
-            Column {
-                val marque = aliment.marque?.takeIf { it.isNotBlank() }
-                if (marque != null) {
-                    Text(
-                        text = marque,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = stringResource(
-                        R.string.aliment_valeurs_pour_100g,
-                        formatKcal(aliment.kcal),
-                        formatGrammes(aliment.proteines),
-                        formatGrammes(aliment.glucides),
-                        formatGrammes(aliment.lipides),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(stringResource(R.string.slot_label), style = MaterialTheme.typography.titleSmall)
-                Creneau.entries.forEach { creneau ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(
-                            selected = state.selectedCreneau == creneau,
-                            onClick = { onCreneauChange(creneau) },
-                            role = Role.RadioButton,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = state.selectedCreneau == creneau, onClick = null)
-                        Text(stringResource(creneau.labelRes()))
-                    }
-                }
-                if (aliment.liquide) {
-                    Text(stringResource(R.string.unit_label), style = MaterialTheme.typography.titleSmall)
-                    listOf(Unite.CL, Unite.G).forEach { unite ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).selectable(
-                                selected = state.selectedUnite == unite,
-                                onClick = { onUniteChange(unite) },
-                                role = Role.RadioButton,
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = state.selectedUnite == unite, onClick = null)
-                            Text(
-                                stringResource(
-                                    if (unite == Unite.CL) R.string.unit_cl else R.string.unit_g,
-                                ),
-                            )
-                        }
-                    }
-                }
-                state.portionParDefaut?.let { portion ->
-                    Text(
-                        text = stringResource(
-                            R.string.default_portion,
-                            portion.nom,
-                            formatGrammes(portion.grammes),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                QuantityField(
-                    value = state.quantityInput,
-                    onValueChange = onQuantityChange,
-                    error = state.quantityError,
-                    unite = state.selectedUnite,
-                )
+    SmashBottomSheet(
+        onDismiss = onCancelAdd,
+        title = aliment.nom,
+        actions = {
+            SmashSecondaryButton(onClick = onCancelAdd) {
+                Text(stringResource(R.string.cancel_action))
             }
-        },
-        confirmButton = {
-            SmashTextButton(onClick = onConfirmAdd, enabled = state.selectedCreneau != null) {
+            SmashButton(onClick = onConfirmAdd, enabled = state.selectedCreneau != null) {
                 Text(stringResource(R.string.add_action))
             }
         },
-        dismissButton = {
-            SmashTextButton(onClick = onCancelAdd) {
-                Text(stringResource(R.string.cancel_action))
+    ) {
+        val marque = aliment.marque?.takeIf { it.isNotBlank() }
+        if (marque != null) {
+            Text(
+                text = marque,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SmashColors.TexteSecondaire,
+            )
+        }
+        Text(
+            text = stringResource(
+                R.string.aliment_valeurs_pour_100g,
+                formatKcal(aliment.kcal),
+                formatGrammes(aliment.proteines),
+                formatGrammes(aliment.glucides),
+                formatGrammes(aliment.lipides),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = SmashColors.TexteSecondaire,
+        )
+        Text(
+            text = stringResource(R.string.slot_label),
+            style = MaterialTheme.typography.bodyMedium,
+            color = SmashColors.TexteSecondaire,
+        )
+        CreneauChips(
+            selected = state.selectedCreneau,
+            onSelect = onCreneauChange,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (aliment.liquide) {
+            Text(
+                text = stringResource(R.string.unit_label),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SmashColors.TexteSecondaire,
+            )
+            SmashChipGroup {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacings.sm)) {
+                    listOf(Unite.CL, Unite.G).forEach { unite ->
+                        SmashChip(
+                            label = stringResource(
+                                if (unite == Unite.CL) R.string.unit_cl else R.string.unit_g,
+                            ),
+                            selected = state.selectedUnite == unite,
+                            onClick = { onUniteChange(unite) },
+                        )
+                    }
+                }
             }
-        },
-    )
+        }
+        val textePortion = state.portionPersonnelle?.let { portion ->
+            if (state.selectedUnite == Unite.CL) {
+                stringResource(
+                    R.string.personal_portion_cl,
+                    portion.nom,
+                    formatValeur(portion.grammes / GRAMMES_PAR_CENTILITRE),
+                )
+            } else {
+                stringResource(
+                    R.string.personal_portion,
+                    portion.nom,
+                    formatGrammes(portion.grammes),
+                )
+            }
+        } ?: state.portionParDefaut?.let { portion ->
+            if (state.selectedUnite == Unite.CL) {
+                stringResource(
+                    R.string.default_portion_cl,
+                    portion.nom,
+                    formatValeur(portion.grammes / GRAMMES_PAR_CENTILITRE),
+                )
+            } else {
+                stringResource(
+                    R.string.default_portion,
+                    portion.nom,
+                    formatGrammes(portion.grammes),
+                )
+            }
+        }
+        val portionAffichee = state.portionPersonnelle?.let { portion ->
+            PortionParDefaut(nom = portion.nom, grammes = portion.grammes)
+        } ?: state.portionParDefaut
+        val quantitePortion = portionAffichee?.let { portion ->
+            val dansUnite = if (state.selectedUnite == Unite.CL) {
+                portion.grammes / GRAMMES_PAR_CENTILITRE
+            } else {
+                portion.grammes
+            }
+            formatValeur(dansUnite)
+        }
+        if (textePortion != null && quantitePortion != null) {
+            Box(
+                modifier = Modifier
+                    .clip(SkewedShape())
+                    .background(SmashColors.SurfaceHaute)
+                    .clickable(role = Role.Button) { onQuantityChange(quantitePortion) }
+                    .padding(horizontal = Spacings.compact, vertical = Spacings.sm),
+            ) {
+                Text(
+                    text = textePortion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = SmashColors.TexteSecondaire,
+                )
+            }
+        }
+        QuantityField(
+            value = state.quantityInput,
+            onValueChange = onQuantityChange,
+            error = state.quantityError,
+            unite = state.selectedUnite,
+        )
+        SmashTextField(
+            value = state.portionNomInput,
+            onValueChange = onPortionNomChange,
+            labelRes = R.string.personal_portion_name_label,
+            errorRes = state.portionNomError?.messageRes(),
+        )
+        if (state.portionSaved) {
+            Text(
+                text = stringResource(R.string.personal_portion_saved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        SmashTextButton(onClick = onSavePortionPersonnelle) {
+            Text(stringResource(R.string.personal_portion_save))
+        }
+    }
 }

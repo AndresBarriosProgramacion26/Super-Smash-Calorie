@@ -1,5 +1,6 @@
 package fr.rjayez.supersmashcalorie.app.feature.recipes
 
+import fr.rjayez.supersmashcalorie.app.ui.ActionFeedback
 import fr.rjayez.supersmashcalorie.domain.Aliment
 import fr.rjayez.supersmashcalorie.domain.Combinaison
 import fr.rjayez.supersmashcalorie.domain.Creneau
@@ -9,6 +10,7 @@ import fr.rjayez.supersmashcalorie.domain.Entree
 import fr.rjayez.supersmashcalorie.domain.ErreurQuantite
 import fr.rjayez.supersmashcalorie.domain.ErreurRecette
 import fr.rjayez.supersmashcalorie.domain.Ingredient
+import fr.rjayez.supersmashcalorie.domain.PortionPersonnelle
 import fr.rjayez.supersmashcalorie.domain.Recette
 import fr.rjayez.supersmashcalorie.domain.Source
 import fr.rjayez.supersmashcalorie.domain.UnitePortion
@@ -364,6 +366,10 @@ class RecipesViewModelTest {
                 if (requete == "farine") viewModel.onEditorQueryChange("oeuf")
                 return if (requete == "farine") listOf(farine) else listOf(oeuf)
             }
+
+            override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = null
+
+            override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) = Unit
         }
         viewModel = nouveauViewModel(aliments = aliments)
         viewModel.onAddClick()
@@ -665,6 +671,59 @@ class RecipesViewModelTest {
         assertTrue(journal.enregistrees.isEmpty())
     }
 
+    @Test
+    fun `enregistrer une recette donne un retour et onFeedbackShown l'efface`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = nouveauViewModel(journal)
+        remplirRecetteValide(viewModel)
+
+        viewModel.onEditorConfirm()
+        assertEquals(ActionFeedback.RECETTE_ENREGISTREE, viewModel.state.value.feedback)
+        advanceUntilIdle()
+        assertEquals(ActionFeedback.RECETTE_ENREGISTREE, viewModel.state.value.feedback)
+
+        viewModel.onFeedbackShown()
+
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `enregistrer une recette invalide ne donne pas de retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = nouveauViewModel(journal)
+        viewModel.onAddClick()
+
+        viewModel.onEditorConfirm()
+
+        assertNull(viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `ajouter une recette à un créneau donne un retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val viewModel = nouveauViewModel(journal)
+        viewModel.onAjouterClick(recette(id = 12))
+        viewModel.onAjoutCreneauChange(Creneau.DEJEUNER)
+
+        viewModel.onAjoutConfirm()
+        advanceUntilIdle()
+
+        assertEquals(ActionFeedback.RECETTE_AJOUTEE, viewModel.state.value.feedback)
+    }
+
+    @Test
+    fun `supprimer une recette donne un retour`() = runTest(dispatcher) {
+        val journal = FakeJournalRepository()
+        val recette = recette(id = 12)
+        journal.recettes += recette
+        val viewModel = nouveauViewModel(journal)
+
+        viewModel.onDeleteClick(recette)
+        advanceUntilIdle()
+
+        assertEquals(ActionFeedback.RECETTE_SUPPRIMEE, viewModel.state.value.feedback)
+    }
+
     private fun recette(
         id: Long = 0,
         nom: String = "Gâteau",
@@ -723,6 +782,10 @@ class RecipesViewModelTest {
             queries += requete
             return resultsByQuery[requete].orEmpty()
         }
+
+        override fun portionPersonnelle(alimentId: String): PortionPersonnelle? = null
+
+        override fun enregistrerPortionPersonnelle(portion: PortionPersonnelle) = Unit
     }
 
     private class FakeJournalRepository : DepotJournal {

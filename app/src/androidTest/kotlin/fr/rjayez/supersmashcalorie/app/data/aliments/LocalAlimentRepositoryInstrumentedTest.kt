@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import fr.rjayez.supersmashcalorie.app.data.journal.PortionPersonnelleDao
+import fr.rjayez.supersmashcalorie.app.data.journal.PortionPersonnelleEntity
 import fr.rjayez.supersmashcalorie.domain.Source
 import java.io.File
 import org.junit.After
@@ -19,6 +21,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LocalAlimentRepositoryInstrumentedTest {
     private lateinit var databaseFile: File
+    private val portionDao = object : PortionPersonnelleDao {
+        override fun portion(alimentId: String): PortionPersonnelleEntity? = null
+
+        override fun enregistrer(portion: PortionPersonnelleEntity) = Unit
+    }
 
     @Before
     fun createDatabase() {
@@ -127,7 +134,7 @@ class LocalAlimentRepositoryInstrumentedTest {
 
     @Test
     fun la_recherche_retourne_les_aliments_correspondants_tries_avec_les_champs_de_la_base() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         val resultats = repository.rechercher("NATURE yaourt")
 
@@ -151,8 +158,41 @@ class LocalAlimentRepositoryInstrumentedTest {
     }
 
     @Test
+    fun la_recherche_borne_les_résultats_à_50_quand_la_requête_est_large() {
+        SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+            database.beginTransaction()
+            repeat(1_000) { index ->
+                insert(
+                    database,
+                    id = "ciqual:eau:${index.toString().padStart(2, '0')}",
+                    source = "CIQUAL",
+                    nom = "Eau minérale $index",
+                    nomNormalise = "eau minerale $index",
+                    marque = null,
+                    codeBarres = null,
+                    categorie = "eaux",
+                    kcal = 0.0,
+                    proteines = 0.0,
+                    glucides = 0.0,
+                    lipides = 0.0,
+                    liquide = true,
+                )
+            }
+            database.setTransactionSuccessful()
+            database.endTransaction()
+        }
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
+
+        val resultats = repository.rechercher("eau")
+
+        assertEquals(50, resultats.size)
+        assertEquals(listOf("ciqual:1", "ciqual:2"), resultats.take(2).map { it.id })
+        assertTrue(resultats.all { it.nomNormalise.contains("eau") })
+    }
+
+    @Test
     fun la_recherche_par_code_barres_retourne_le_produit_ou_null() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         val produit = repository.trouverParCodeBarres("3017620422003")
 
@@ -165,7 +205,7 @@ class LocalAlimentRepositoryInstrumentedTest {
 
     @Test
     fun une_requête_vide_ou_blanche_ne_retourne_aucun_résultat() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         assertTrue(repository.rechercher("").isEmpty())
         assertTrue(repository.rechercher("   ").isEmpty())
@@ -173,14 +213,14 @@ class LocalAlimentRepositoryInstrumentedTest {
 
     @Test
     fun une_requête_sans_correspondance_retourne_une_liste_vide() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         assertTrue(repository.rechercher("chocolat").isEmpty())
     }
 
     @Test
     fun les_caractères_spéciaux_LIKE_sont_échappés() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         assertEquals(listOf("ciqual:1"), repository.rechercher("100%").map { it.id })
         assertEquals(listOf("ciqual:3"), repository.rechercher("a_b").map { it.id })
@@ -188,7 +228,7 @@ class LocalAlimentRepositoryInstrumentedTest {
 
     @Test
     fun un_aliment_liquide_est_relu_comme_liquide() {
-        val repository = LocalAlimentRepository(databaseFile)
+        val repository = LocalAlimentRepository(databaseFile, portionDao)
 
         assertTrue(repository.rechercher("100%").single().liquide)
         assertFalse(repository.rechercher("1000").single().liquide)
